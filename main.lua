@@ -209,39 +209,66 @@ function StardictBook:findHeadword(query)
 end
 
 function StardictBook:showEntryViewer(word, result)
-    local title = T(_("%1 (%2/%3)"), word, self.current_index, #self.headwords)
+    local cur = self.current_index
+    local total = #self.headwords
+    local title = T(_("%1 (%2/%3)"), word, cur, total)
     local text = T(_("%1\n\n%2"), word, normalizeDefinitionText(result.definition or _("No definition.")))
-    local buttons_table = {
-        {{
-            text = _("Previous"),
-            enabled = self.current_index > 1,
+
+    -- Build neighbour rows: up to 3 before and 3 after current entry
+    local CONTEXT = 3
+    local buttons_table = {}
+
+    local prev_indices = {}
+    for i = math.max(1, cur - CONTEXT), cur - 1 do
+        table.insert(prev_indices, i)
+    end
+    local next_indices = {}
+    for i = cur + 1, math.min(total, cur + CONTEXT) do
+        table.insert(next_indices, i)
+    end
+
+    -- Previous neighbours: oldest first so reading top-to-bottom = going back
+    for nb_idx, nb in ipairs(prev_indices) do
+        local nb_word = self.headwords[nb]
+        local nb_i = nb
+        table.insert(buttons_table, {{
+            text = T(_("← %1"), nb_word),
             callback = function()
                 UIManager:close(textviewer)
-                self:openDictionaryEntry(self.current_index - 1)
+                self:openDictionaryEntry(nb_i)
             end,
-        }},
-        {{
-            text = _("Next"),
-            enabled = self.current_index < #self.headwords,
+        }})
+    end
+
+    -- Next neighbours
+    for nb_idx, nb in ipairs(next_indices) do
+        local nb_word = self.headwords[nb]
+        local nb_i = nb
+        table.insert(buttons_table, {{
+            text = T(_("→ %1"), nb_word),
             callback = function()
                 UIManager:close(textviewer)
-                self:openDictionaryEntry(self.current_index + 1)
+                self:openDictionaryEntry(nb_i)
             end,
-        }},
-        {{
+        }})
+    end
+
+    table.insert(buttons_table, {
+        {
             text = _("Jump to headword"),
             callback = function()
                 UIManager:close(textviewer)
                 self:showHeadwordInput()
             end,
-        }},
-        {{
+        },
+        {
             text = _("Close"),
             callback = function()
                 UIManager:close(textviewer)
             end,
-        }},
-    }
+        },
+    })
+
     local textviewer = require("ui/widget/textviewer"):new{
         title = title,
         text = text,
